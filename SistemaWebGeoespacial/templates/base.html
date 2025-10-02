@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -19,12 +19,14 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'mapa' %}" style="color: white; font-weight: bold;">Mapa</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'registro' %}" style="color: white; font-weight: bold;">Registrarse</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'login' %}" style="color: white; font-weight: bold;">Iniciar sesión</a>
-                    </li>
+                    {% if not user.is_authenticated %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'registro' %}" style="color: white; font-weight: bold;">Registrarse</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'login' %}" style="color: white; font-weight: bold;">Iniciar sesión</a>
+                        </li>
+                    {% endif %}
                 </ul>
                 <ul class="navbar-nav ms-auto">
                     {% if user.is_authenticated %}

@@ -2,6 +2,28 @@
 {% load static %}
 {% block title %}Mapa{% endblock %}
 {% block content %}
+<!--Modal que se abre cuando se agrega una forma nueva (polígono,cuadrado, línea, etc)-->
+    <div class="modal fade" id="modalEstaticoTabla" tabindex="-1" aria-labelledby="modalEstaticoTabla" aria-hidden="true" data-bs-keyboard="false" data-bs-backdrop="static">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h1 class="modal-title fs-5" id="tituloModal">Tabla de atributos</h1>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="atributosForm" method="POST" action="">
+                        {% csrf_token %}
+                        {{ form.as_p }}
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                </div>
+            </div>
+        </div>
+        </div>
+    <!--Aquí va el mapa-->
     <div id="map" style="height: 618px;"></div>
 {% endblock %}
 
@@ -18,7 +40,9 @@
 
     <!---------------------------------Iniciando Leaflet Geoman------------------------------------>
     <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css"/>
-    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.js"></script>
+    {% if user.is_authenticated %}
+        <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.js"></script>
+    {% endif %}
 
     <!--Este script carga el mapa usando el tileset de openstreetmap-->
     <script>
@@ -71,4 +95,52 @@
             rotateMode: false,
         }); 
     </script>
+    <!--Código que crea un listener para cada vez que se crea una forma nueva-->
+    <script>
+        map.on('pm:create', function(e){
+            var forma = e.layer;
+            var geojson = forma.toGeoJSON();
+            var coordsForma = geojson.geometry.coordinates;
+            console.log('Coordenadas ',coordsForma);
+            forma.feature = {
+                type: "Feature",
+                properties: {}
+            };
+            //Aquí se abre el modal y se resetean los datos para que aparezcan en blanco
+            var modal = new bootstrap.Modal(document.getElementById('modalEstaticoTabla'));
+            document.getElementById('atributosForm').reset();
+            modal.show();
+        })
+    </script>
+    <!--Código de envío del formulario por Ajax-->
+    <script>
+        //Se crea un listener para cuando se aprete el botón de guardar cambios
+        document.getElementById('atributosForm').addEventListener('submit', function(event){event.preventDefault();
+
+            //Se asignan las coordenadas al campo oculto del modal
+            document.getElementById('coordenadasForma').value = JSON.stringify(coordsForma);
+
+            var formData = new FormData(this);
+            fetch('{% url "mapa" %}',{
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                },
+                body: formData
+            })
+            .then(response => {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                } else {
+                    var modal = bootstrap.Modal.getInstance(document.getElementById('modalEstaticoTabla'));
+                    modal.hide();
+                }
+            })
+            .catch(error => {
+                alert('Error al guardar');
+                console.error(error);
+            });
+        })
+    </script>
+
 {% endblock %}
