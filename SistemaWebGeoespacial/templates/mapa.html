@@ -14,11 +14,9 @@
                     <form id="atributosForm" method="POST" action="">
                         {% csrf_token %}
                         {{ form.as_p }}
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Guardar cambios</button>
                     </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
                 </div>
             </div>
         </div>
@@ -51,41 +49,6 @@
             maxZoom: 19,
             attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         }).addTo(map);
-
-        //Este código agrega un marcador en el mapa a la altura de la municipalidad
-        var marker = L.marker([-33.05248, -71.60240]).addTo(map);
-        marker.bindPopup("<b>Ilustre Municipalidad de Valparaíso</b>");
-
-        //Este agrega un cŕiculo en el área de Placilla de Peñuelas
-        var circle = L.circle([-33.12400, -71.56666], {
-            color: 'green',
-            fillColor: '#317e0e',
-            fillOpacity: 0.5,
-            radius: 2900
-        }).addTo(map);
-        circle.bindPopup("Área de Placilla de Peñuelas");
-
-        //Este fue un experimento para hacer una línea recta entre ambos extremos de independencia
-        var poligono = L.polygon([
-            [-33.046823, -71.619614],
-            [-33.051215, -71.602652]
-        ]).addTo(map);
-        poligono.bindPopup("Línea recta entre inicio y fin de Independencia");
-
-        //En la primeria variable, se definen las coordenadas del polígono y en la segunda, sus propiedades
-        var coordenadas = [
-            [-33.047212, -71.614766],
-            [-33.047507, -71.613451],
-            [-33.048456, -71.613708],
-            [-33.048198, -71.614902]
-        ];
-        var poligonoPItalia = L.polygon(coordenadas, {
-            color: '#ffd75c',
-            opacity: 1,
-            fillColor: '#ffd75c',
-            fillOpacity: 0.5
-        }).addTo(map);
-        poligonoPItalia.bindPopup("Parque Italia");
     </script>
     <!--Este script añade la barra de herramientas de Geoman-->
     <script>
@@ -95,12 +58,31 @@
             rotateMode: false,
         }); 
     </script>
+    <!--Este script carga las figuras creadas por los miembros del staff-->
+    <script>
+        const ediciones = JSON.parse('{{ ediciones|escapejs }}');
+
+        if (Array.isArray(ediciones) && ediciones.length > 0) {
+            ediciones.forEach(e => {
+                if (!e.coordenadas) return;
+
+                try {
+                    const layer = L.geoJSON(e.coordenadas).addTo(map);
+                    layer.bindPopup(`<b>${e.nombre}</b><br>${e.descripcion}`);
+                } catch (error) {
+                    console.error("Error al cargar GeoJSON:", error, e.coordenadas);
+                }
+            });
+        }
+    </script>
+
     <!--Código que crea un listener para cada vez que se crea una forma nueva-->
     <script>
+        var coordsForma = null;
         map.on('pm:create', function(e){
             var forma = e.layer;
             var geojson = forma.toGeoJSON();
-            var coordsForma = geojson.geometry.coordinates;
+            coordsForma = geojson;
             console.log('Coordenadas ',coordsForma);
             forma.feature = {
                 type: "Feature",
@@ -134,12 +116,43 @@
                 } else {
                     var modal = bootstrap.Modal.getInstance(document.getElementById('modalEstaticoTabla'));
                     modal.hide();
+                    coordsForma = null; // Limpia las coordenadas después de guardar
                 }
             })
             .catch(error => {
                 alert('Error al guardar');
                 console.error(error);
             });
+        })
+    </script>
+    <!--Código para que aparezcan subcategorías dependiendo de la categoría seleccionada-->
+    <script>
+        document.addEventListener("DOMContentLoaded", function(){
+            const categoriaSelect = document.getElementById("id_categoria");
+            const subcategoriaSelect = document.getElementById("id_subcategoria");
+
+            categoriaSelect.addEventListener("change", function(){
+                const categoriaId = this.value;
+                if (!categoriaId) {
+                    subcategoriaSelect.innerHTML = '<option value="">---------</option>';
+                    return;
+                }
+
+                fetch(`/get-subcategorias/${categoriaId}/`)
+                    .then(response => response.json())
+                    .then(data => {
+                        subcategoriaSelect.innerHTML = '<option value="">---------</option>';
+                        data.forEach(subcategoria => {
+                            const option = document.createElement("option");
+                            option.value = subcategoria.id;
+                            option.textContent = subcategoria.nombre;
+                            subcategoriaSelect.appendChild(option);
+                        });
+                    })
+                    .catch(error => {
+                        console.error('Error fetching subcategories:', error);
+                    });
+            })
         })
     </script>
 
